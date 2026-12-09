@@ -1,15 +1,170 @@
 <?php
 declare(strict_types=1);
 
-/**
- * ITCS333 Project starter — m3_cart handler (module under construction).
- * Implement the endpoints in contracts/ for your module.
- * The routing context is in $GLOBALS['__route'] ('area', 'rest', 'uri').
- * Use db() from src/db.php and the helpers in src/http.php.
- */
+$rest = rtrim($GLOBALS['__route']['rest'] ?? '', '/');
+$method = http_method();
 
-$rest = $GLOBALS['__route']['rest'] ?? '';
+if (empty($_SESSION['user_id'])) {
+    send_error(401, 'AUTH_REQUIRED');
+}
 
-// TODO: implement your module's endpoints here (see contracts/).
+$userId = (int) $_SESSION['user_id'];
+$pdo = db();
 
-send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm3_cart', 'rest' => $rest]);
+// Prepare cart item response
+function cartItem(array $row): array
+{
+    $price = (float) $row['price'];
+    $qty = (int) $row['qty'];
+
+    return [
+        'id' => (int) $row['id'],
+        'product_id' => (int) $row['product_id'],
+        'qty' => $qty,
+        'unit_price' => $price,
+        'subtotal' => round($price * $qty, 2)
+    ];
+}
+
+// GET: Display cart items
+if ($method === 'GET' && $rest === '') {
+
+    $stmt = $pdo->prepare(
+        'SELECT c.id, c.product_id, c.qty, p.price
+         FROM cart_items c
+         JOIN products p ON p.id = c.product_id
+         WHERE c.user_id = ?
+         ORDER BY c.id'
+    );
+
+    $stmt->execute([$userId]);
+
+    $items = [];
+    $total = 0;
+
+    foreach ($stmt->fetchAll() as $row) {
+        $item = cartItem($row);
+        $items[] = $item;
+        $total += $item['subtotal'];
+    }
+
+    send_json(200, [
+        'data' => $items,
+        'total' => round($total, 2)
+    ]);
+}
+
+// POST: Add product to cart
+if ($method === 'POST' && $rest === '') {
+
+    $body = json_body();
+
+    $productId = param_id(
+        isset($body['product_id'])
+            ? (string) $body['product_id']
+            : null
+    );
+
+    $qty = (int) ($body['qty'] ?? 0);
+
+    if (!$productId) {
+        send_error(422, 'VALIDATION', [
+            'fields' => ['product_id' => 'required']
+        ]);
+    }
+
+    if ($qty < 1) {
+        send_error(422, 'VALIDATION', [
+            'fields' => ['qty' => 'must be >= 1']
+        ]);
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT id, price FROM products WHERE id = ?'
+    );
+
+    $stmt->execute([$productId]);
+    $product = $stmt->fetch();
+
+    if (!$product) {
+        send_error(404, 'PRODUCT_NOT_FOUND');
+    }
+
+    $id = db_insert_and_get_id($pdo, 'cart_items', [
+        'user_id' => $userId,
+        'product_id' => $productId,
+        'qty' => $qty
+    ]);
+
+    send_json(201, cartItem([
+        'id' => $id,
+        'product_id' => $productId,
+        'qty' => $qty,
+        'price' => $product['price']
+    ]));
+}
+
+// PATCH: Update cart item quantity
+if ($method === 'PATCH' &&
+    preg_match('#^/(\d+)$#', $rest, $matches)) {
+
+    $id = (int) $matches[1];
+    $body = json_body();
+    $qty = (int) ($body['qty'] ?? 0);
+
+    if ($qty < 1) {
+        send_error(422, 'VALIDATION', [
+            'fields' => ['qty' => 'must be >= 1']
+        ]);
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT c.id, c.product_id, p.price
+         FROM cart_items c
+         JOIN products p ON p.id = c.product_id
+         WHERE c.id = ? AND c.user_id = ?'
+    );
+
+    $stmt->execute([$id, $userId]);
+    $item = $stmt->fetch();
+
+    if (!$item) {
+        send_error(404, 'NOT_FOUND');
+    }
+
+    $stmt = $pdo->prepare(
+        'UPDATE cart_items SET qty = ?
+         WHERE id = ? AND user_id = ?'
+    );
+
+    $stmt->execute([$qty, $id, $userId]);
+
+    send_json(200, cartItem([
+        'id' => $id,
+        'product_id' => $item['product_id'],
+        'qty' => $qty,
+        'price' => $item['price']
+    ]));
+}
+
+// DELETE: Remove item from cart
+if ($method === 'DELETE' &&
+    preg_match('#^/(\d+)$#', $rest, $matches)) {
+
+    $id = (int) $matches[1];
+
+    $stmt = $pdo->prepare(
+        'DELETE FROM cart_items
+         WHERE id = ? AND user_id = ?'
+    );
+
+    $stmt->execute([$id, $userId]);
+
+    if ($stmt->rowCount() === 0) {
+        send_error(404, 'NOT_FOUND');
+    }
+
+    send_json(200, ['deleted' => true]);
+}
+
+send_error(404, 'NOT_FOUND');
