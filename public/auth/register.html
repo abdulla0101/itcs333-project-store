@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register - Campus Marketplace</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; }
+    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
+    main { padding: 24px; max-width: 360px; }
+    input { display: block; width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
+    button { padding: 8px 16px; }
+    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Campus Marketplace</h1>
+    <a href="/">Home</a> | <a href="login.html">Login</a>
+  </header>
+  <main>
+    <div id="error-banner" class="error-banner" role="alert"></div>
+    <h2>Register</h2>
+    <div id="message"></div>
+
+    <form id="register-form">
+      <input id="username" placeholder="Username" required>
+      <input id="password" type="password" placeholder="Password" required>
+      <input id="confirm-password" type="password" placeholder="Confirm password" required>
+      <button type="submit">Register</button>
+    </form>
+    <p>Already have an account? <a href="login.html">Login here</a></p>
+  </main>
+
+  <script src="../app.js"></script>
+  <script>
+    function showMessage(text, ok) {
+      const el = document.getElementById('message');
+      el.innerHTML = '<p style="color:' + (ok ? 'green' : 'red') + '">' + escapeHtml(text) + '</p>';
+    }
+
+    async function processRegistration(e) {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      const confirm = document.getElementById('confirm-password').value;
+
+      // Client-side validation (the server validates again)
+      if (!username || !password) {
+        showMessage('All fields are required', false);
+        return;
+      }
+      if (password !== confirm) {
+        showMessage('Passwords do not match', false);
+        return;
+      }
+
+      const res = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username, password: password })
+      });
+      if (!res) return; // banner already shown by apiFetch
+
+      if (res.status === 201) {
+        showMessage('Registration successful! Going to login...', true);
+        setTimeout(function () { window.location.href = 'login.html'; }, 1500);
+      } else if (res.status === 409) {
+        showMessage('That username is already taken', false);
+      } else if (res.status === 422) {
+        showMessage('Please check your username and password', false);
+      } else {
+        showMessage('Registration failed. Please try again.', false);
+      }
+    }
+
+    document.getElementById('register-form').addEventListener('submit', processRegistration);
+  </script>
+</body>
+</html>
