@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cart - Campus Marketplace</title>
+  <style>
+    :root { --ink:#17252f; --paper:#f3f6f4; --line:#d5ddd9; --accent:#0f766e; --accent-dark:#0b5a54; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--paper); }
+    .topbar { background:var(--ink); display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; padding:12px 24px; }
+    .brand { font-weight:700; font-size:1.15rem; color:#fff; text-decoration:none; }
+    .topbar nav { display:flex; flex-wrap:wrap; gap:4px 16px; margin-left:auto; }
+    .topbar nav a { color:#cfe3de; text-decoration:none; padding:4px 2px; border-bottom:2px solid transparent; }
+    .topbar nav a:hover, .topbar nav a:focus-visible { color:#fff; border-bottom-color:#5eead4; }
+    main { max-width:880px; margin:32px auto; padding:0 16px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:24px; margin-bottom:20px; }
+    h1 { margin:0 0 4px; font-size:1.6rem; }
+    h2 { margin:0 0 12px; font-size:1.15rem; }
+    .sub { margin:0 0 20px; color:#52646e; }
+    input, select { padding:9px 10px; border:1px solid #9fb0a9; border-radius:6px; font:inherit; background:#fff; }
+    input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline:3px solid #5eead4; outline-offset:2px; }
+    button { padding:9px 16px; background:var(--accent); color:#fff; border:0; border-radius:6px; font:inherit; font-weight:600; cursor:pointer; }
+    button:hover { background:var(--accent-dark); }
+    a { color:var(--accent-dark); }
+    #error-banner { background:#fdecea; color:#b71c1c; border:1px solid #f5c6c0; padding:10px 14px; border-radius:6px; margin:0 0 16px; display:none; }
+    .add-row { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+    .add-row input { width:90px; }
+    .table-container { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; }
+    th, td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); }
+    th { font-size:.9rem; color:#52646e; font-weight:600; }
+    td input { width:80px; }
+    td button { padding:6px 12px; margin-right:6px; }
+    .remove { background:#b42318; }
+    .remove:hover { background:#8f1d13; }
+    #total { text-align:right; font-size:1.3rem; margin:16px 0 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/auth/home.html">Campus Marketplace</a>
+    <nav>
+      <a href="/catalog/catalog.html">Catalog</a>
+      <a href="/cart/cart.html">Cart</a>
+      <a href="/orders/orders.html">Orders</a>
+      <a href="/auth/login.html">Login</a>
+      <a href="/auth/register.html">Register</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Your cart</h1>
+    <p class="sub">Change quantities or remove items before you check out.</p>
+
+    <div id="error-banner" role="alert"></div>
+
+    <section class="card">
+      <h2>Add a product</h2>
+      <form id="add-form" class="add-row">
+        <label for="product-id">Product ID</label>
+        <input type="number" id="product-id" min="1" required>
+        <label for="quantity">Quantity</label>
+        <input type="number" id="quantity" min="1" value="1" required>
+        <button type="submit">Add to cart</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Items</h2>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Product ID</th>
+              <th>Unit price</th>
+              <th>Quantity</th>
+              <th>Subtotal</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="cart-items"></tbody>
+        </table>
+      </div>
+      <h3 id="total">Total: --</h3>
+    </section>
+
+    <p><a href="/catalog/catalog.html">Back to catalog</a></p>
+  </main>
+
+    <script src="../app.js"></script>
+
+    <script>
+        const cartApi = '/api/cart';
+
+        async function cartRequest(path, options) {
+            try {
+                const response = await apiFetch(path, options);
+
+                if (!response) return null;
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        showBanner('Please log in first.');
+                    } else {
+                        showBanner(data.error || 'Request failed.');
+                    }
+
+                    return null;
+                }
+
+                return data;
+
+            } catch (error) {
+                showBanner('Unable to process the request.');
+                return null;
+            }
+        }
+
+        // Display cart items
+        async function loadCart() {
+            hideBanner();
+
+            const data = await cartRequest(cartApi);
+            const table = document.getElementById('cart-items');
+
+            table.innerHTML = '';
+
+            if (!data) {
+                document.getElementById('total').textContent = 'Total: --';
+                return;
+            }
+
+            if (data.data.length === 0) {
+                table.innerHTML =
+                    '<tr><td colspan="5">Your cart is empty.</td></tr>';
+            }
+
+            data.data.forEach(function(item) {
+                table.innerHTML += `
+                    <tr>
+                        <td>${Number(item.product_id)}</td>
+
+                        <td>$${Number(item.unit_price).toFixed(2)}</td>
+
+                        <td>
+                            <input type="number"
+                                id="qty-${Number(item.id)}"
+                                value="${Number(item.qty)}"
+                                min="1">
+                        </td>
+
+                        <td>$${Number(item.subtotal).toFixed(2)}</td>
+
+                        <td>
+                            <button onclick="updateItem(${Number(item.id)})">
+                                Update
+                            </button>
+
+                            <button class="remove"
+                                onclick="removeItem(${Number(item.id)})">
+                                Remove
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('total').textContent =
+                'Total: $' + Number(data.total).toFixed(2);
+        }
+
+        // Add product
+        document.getElementById('add-form').addEventListener(
+            'submit', async function(event) {
+
+                event.preventDefault();
+                hideBanner();
+
+                const productId = Number(
+                    document.getElementById('product-id').value
+                );
+
+                const qty = Number(
+                    document.getElementById('quantity').value
+                );
+
+                const data = await cartRequest(cartApi, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        product_id: productId,
+                        qty: qty
+                    })
+                });
+
+                if (data) {
+                    event.target.reset();
+                    loadCart();
+                }
+            }
+        );
+
+        // Update quantity
+        async function updateItem(id) {
+            hideBanner();
+
+            const qty = Number(
+                document.getElementById('qty-' + id).value
+            );
+
+            if (!Number.isInteger(qty) || qty < 1) {
+                showBanner('Quantity must be at least 1.');
+                return;
+            }
+
+            const data = await cartRequest(cartApi + '/' + id, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    qty: qty
+                })
+            });
+
+            if (data) {
+                loadCart();
+            }
+        }
+
+        // Remove item
+        async function removeItem(id) {
+            hideBanner();
+
+            const data = await cartRequest(cartApi + '/' + id, {
+                method: 'DELETE'
+            });
+
+            if (data) {
+                loadCart();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadCart);
+    </script>
+</body>
+</html>

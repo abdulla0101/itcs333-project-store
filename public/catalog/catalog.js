@@ -58,6 +58,21 @@ async function showDetails(id) {
         'Price: $' + product.price.toFixed(2) + ' · In stock: ' + product.stock;
 
     details.append(heading, summary);
+    const addBtn = document.createElement('button');
+addBtn.type = 'button';
+addBtn.textContent = 'Add to cart';
+addBtn.addEventListener('click', async () => {
+    const res = await apiFetch('/api/cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ product_id: id, qty: 1 })
+    });
+    if (!res) return;
+    if (res.status === 201) statusText.textContent = 'Added to cart.';
+    else if (res.status === 401) window.location.href = '/auth/login.html';
+    else showBanner('Could not add to cart.');
+});
+details.append(addBtn);
 }
 
 // Load the product list using the current search text and category.

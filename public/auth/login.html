@@ -5,34 +5,60 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Login - Campus Marketplace</title>
   <style>
-    body { font-family: Arial, sans-serif; margin: 0; }
-    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
-    main { padding: 24px; max-width: 360px; }
-    input { display: block; width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
-    button { padding: 8px 16px; }
-    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
-      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
+    :root { --ink:#17252f; --paper:#f3f6f4; --line:#d5ddd9; --accent:#0f766e; --accent-dark:#0b5a54; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--paper); }
+    .topbar { background:var(--ink); display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; padding:12px 24px; }
+    .brand { font-weight:700; font-size:1.15rem; color:#fff; text-decoration:none; }
+    .topbar nav { display:flex; flex-wrap:wrap; gap:4px 16px; margin-left:auto; }
+    .topbar nav a { color:#cfe3de; text-decoration:none; padding:4px 2px; border-bottom:2px solid transparent; }
+    .topbar nav a:hover, .topbar nav a:focus-visible { color:#fff; border-bottom-color:#5eead4; }
+    main { max-width:400px; margin:40px auto; padding:0 16px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:28px; }
+    h1 { margin:0 0 4px; font-size:1.6rem; }
+    .sub { margin:0 0 20px; color:#52646e; }
+    label { display:block; font-weight:600; margin-bottom:4px; }
+    input { display:block; width:100%; padding:10px; margin-bottom:14px; border:1px solid #9fb0a9; border-radius:6px; font:inherit; }
+    input:focus-visible, button:focus-visible, a:focus-visible { outline:3px solid #5eead4; outline-offset:2px; }
+    button.primary { width:100%; padding:11px; background:var(--accent); color:#fff; border:0; border-radius:6px; font:inherit; font-weight:600; cursor:pointer; }
+    button.primary:hover { background:var(--accent-dark); }
+    .error-banner { background:#fdecea; color:#b71c1c; border:1px solid #f5c6c0; padding:10px 14px; border-radius:6px; margin:0 0 16px; display:none; }
+    #message p { margin:0 0 14px; font-weight:600; }
+    .alt { margin:18px 0 0; text-align:center; }
+    .alt a, .card a { color:var(--accent-dark); }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Campus Marketplace</h1>
-    <a href="/">Home</a> | <a href="register.html">Register</a>
+  <header class="topbar">
+    <a class="brand" href="/auth/home.html">Campus Marketplace</a>
+    <nav>
+      <a href="/catalog/catalog.html">Catalog</a>
+      <a href="/cart/cart.html">Cart</a>
+      <a href="/orders/orders.html">Orders</a>
+      <a href="/auth/login.html">Login</a>
+      <a href="/auth/register.html">Register</a>
+    </nav>
   </header>
   <main>
-    <div id="error-banner" class="error-banner" role="alert"></div>
-    <h2>Login</h2>
-    <div id="message"></div>
+    <div class="card">
+      <div id="error-banner" class="error-banner" role="alert"></div>
+      <h1>Log in</h1>
+      <p class="sub">Welcome back. Sign in to use your cart and orders.</p>
+      <div id="message"></div>
 
-    <form id="login-form">
-      <input id="username" placeholder="Username" required>
-      <input id="password" type="password" placeholder="Password" required>
-      <button type="submit">Login</button>
-    </form>
+      <form id="login-form">
+        <label for="username">Username</label>
+        <input id="username" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit">Log in</button>
+      </form>
+      <p class="alt" id="register-hint">New here? <a href="register.html">Create an account</a></p>
 
-    <div id="logged-in" style="display:none">
-      <p>Logged in as <strong id="who"></strong></p>
-      <button id="logout-btn">Logout</button>
+      <div id="logged-in" style="display:none">
+        <p>Logged in as <strong id="who"></strong></p>
+        <button class="primary" id="logout-btn" type="button">Log out</button>
+      </div>
     </div>
   </main>
 
@@ -42,7 +68,7 @@
 
     function showMessage(text, ok) {
       const el = document.getElementById('message');
-      el.innerHTML = '<p style="color:' + (ok ? 'green' : 'red') + '">' + escapeHtml(text) + '</p>';
+      el.innerHTML = '<p style="color:' + (ok ? '#15803d' : '#b42318') + '">' + escapeHtml(text) + '</p>';
     }
 
     // Show "logged in as ..." if a session already exists (GET /api/auth/me)
@@ -52,6 +78,7 @@
       const user = await res.json();
       document.getElementById('who').textContent = user.username;
       document.getElementById('login-form').style.display = 'none';
+      document.getElementById('register-hint').style.display = 'none';
       document.getElementById('logged-in').style.display = 'block';
     }
 
@@ -75,7 +102,7 @@
 
       if (res.status === 200) {
         showMessage('Login successful! Redirecting...', true);
-        setTimeout(function () { window.location.href = '/'; }, 800);
+        setTimeout(function () { window.location.href = '/catalog/catalog.html'; }, 800);
       } else if (res.status === 401) {
         showMessage('Invalid username or password', false);
       } else {

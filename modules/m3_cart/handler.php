@@ -90,11 +90,29 @@ if ($method === 'POST' && $rest === '') {
         send_error(404, 'PRODUCT_NOT_FOUND');
     }
 
-    $id = db_insert_and_get_id($pdo, 'cart_items', [
-        'user_id' => $userId,
-        'product_id' => $productId,
-        'qty' => $qty
-    ]);
+    $stmt = $pdo->prepare(
+        'SELECT id, qty FROM cart_items
+         WHERE user_id = ? AND product_id = ?'
+    );
+    $stmt->execute([$userId, $productId]);
+    $existing = $stmt->fetch();
+
+    if ($existing) {
+        $id = (int) $existing['id'];
+        $qty = (int) $existing['qty'] + $qty;
+
+        $stmt = $pdo->prepare(
+            'UPDATE cart_items SET qty = ?
+             WHERE id = ? AND user_id = ?'
+        );
+        $stmt->execute([$qty, $id, $userId]);
+    } else {
+        $id = db_insert_and_get_id($pdo, 'cart_items', [
+            'user_id' => $userId,
+            'product_id' => $productId,
+            'qty' => $qty
+        ]);
+    }
 
     send_json(201, cartItem([
         'id' => $id,

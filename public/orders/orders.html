@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders - Campus Marketplace</title>
+  <style>
+    :root { --ink:#17252f; --paper:#f3f6f4; --line:#d5ddd9; --accent:#0f766e; --accent-dark:#0b5a54; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--paper); }
+    .topbar { background:var(--ink); display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; padding:12px 24px; }
+    .brand { font-weight:700; font-size:1.15rem; color:#fff; text-decoration:none; }
+    .topbar nav { display:flex; flex-wrap:wrap; gap:4px 16px; margin-left:auto; }
+    .topbar nav a { color:#cfe3de; text-decoration:none; padding:4px 2px; border-bottom:2px solid transparent; }
+    .topbar nav a:hover, .topbar nav a:focus-visible { color:#fff; border-bottom-color:#5eead4; }
+    main { max-width:880px; margin:32px auto; padding:0 16px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:24px; margin-bottom:20px; }
+    h1 { margin:0 0 4px; font-size:1.6rem; }
+    h2 { margin:0 0 12px; font-size:1.15rem; }
+    .sub { margin:0 0 20px; color:#52646e; }
+    a { color:var(--accent-dark); }
+    a:focus-visible, button:focus-visible { outline:3px solid #5eead4; outline-offset:2px; }
+    button { padding:9px 16px; background:var(--accent); color:#fff; border:0; border-radius:6px; font:inherit; font-weight:600; cursor:pointer; }
+    button:hover { background:var(--accent-dark); }
+    button.small { padding:6px 12px; }
+    #error-banner { background:#fdecea; color:#b71c1c; border:1px solid #f5c6c0; padding:10px 14px; border-radius:6px; margin:0 0 16px; display:none; }
+    #message { margin:0 0 16px; font-weight:600; }
+    #message.ok { color:#15803d; }
+    #message.bad { color:#b42318; }
+    .table-container { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; }
+    th, td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); }
+    th { font-size:.9rem; color:#52646e; font-weight:600; }
+    .empty { color:#52646e; }
+    #details:empty { display:none; }
+    #details { background:#e6f2ef; border-color:#b9d8d1; }
+    #details .total { text-align:right; font-weight:700; margin:12px 0 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/auth/home.html">Campus Marketplace</a>
+    <nav>
+      <a href="/catalog/catalog.html">Catalog</a>
+      <a href="/cart/cart.html">Cart</a>
+      <a href="/orders/orders.html">Orders</a>
+      <a href="/auth/login.html">Login</a>
+      <a href="/auth/register.html">Register</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Your orders</h1>
+    <p class="sub">Check out what is in your cart, and look back at past orders.</p>
+
+    <div id="error-banner" role="alert"></div>
+    <p id="message" role="status"></p>
+
+    <section class="card">
+      <h2>Check out</h2>
+      <p>This places an order for everything in your <a href="/cart/cart.html">cart</a>.</p>
+      <button id="checkout-btn" type="button">Place order</button>
+    </section>
+
+    <section class="card" id="details" aria-live="polite"></section>
+
+    <section class="card">
+      <h2>Order history</h2>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>Order</th><th>Date</th><th>Total</th><th></th></tr>
+          </thead>
+          <tbody id="order-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="../app.js"></script>
+  <script>
+    const ordersApi = '/api/orders';
+    const messageEl = document.getElementById('message');
+    const rowsEl = document.getElementById('order-rows');
+    const detailsEl = document.getElementById('details');
+
+    function setMessage(text, ok) {
+      messageEl.textContent = text;
+      messageEl.className = text ? (ok ? 'ok' : 'bad') : '';
+    }
+
+    function money(n) {
+      return '$' + Number(n).toFixed(2);
+    }
+
+    function niceDate(iso) {
+      const d = new Date(iso);
+      return isNaN(d) ? String(iso) : d.toLocaleString();
+    }
+
+    // Call the orders API. Returns {status, body} or null if apiFetch showed a banner.
+    async function ordersRequest(path, options) {
+      const res = await apiFetch(path, options);
+      if (!res) return null;
+      let body = null;
+      try { body = await res.json(); } catch (e) { body = null; }
+      return { status: res.status, body: body };
+    }
+
+    function goToLogin() {
+      window.location.href = '/auth/login.html';
+    }
+
+    function makeCell(text) {
+      const td = document.createElement('td');
+      td.textContent = text;
+      return td;
+    }
+
+    // Show the order history list (GET /api/orders)
+    async function loadOrders() {
+      hideBanner();
+      const r = await ordersRequest(ordersApi);
+      rowsEl.replaceChildren();
+      if (!r) return;
+      if (r.status === 401) { goToLogin(); return; }
+      if (r.status !== 200 || !r.body) {
+        showBanner('Could not load your orders.');
+        return;
+      }
+      if (r.body.data.length === 0) {
+        const tr = document.createElement('tr');
+        const td = makeCell('You have no orders yet.');
+        td.colSpan = 4;
+        td.className = 'empty';
+        tr.append(td);
+        rowsEl.append(tr);
+        return;
+      }
+      r.body.data.forEach(function (o) {
+        const tr = document.createElement('tr');
+        const btnCell = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'small';
+        btn.textContent = 'View items';
+        btn.addEventListener('click', function () { showOrder(o.id); });
+        btnCell.append(btn);
+        tr.append(makeCell('#' + Number(o.id)), makeCell(niceDate(o.created_at)), makeCell(money(o.total)), btnCell);
+        rowsEl.append(tr);
+      });
+    }
+
+    // Show one order's items (GET /api/orders/{id})
+    async function showOrder(id) {
+      hideBanner();
+      const r = await ordersRequest(ordersApi + '/' + Number(id));
+      detailsEl.replaceChildren();
+      if (!r) return;
+      if (r.status === 401) { goToLogin(); return; }
+      if (r.status === 404 || r.status === 403) {
+        setMessage('That order could not be found.', false);
+        return;
+      }
+      if (r.status !== 200 || !r.body) {
+        showBanner('Could not load that order.');
+        return;
+      }
+      const o = r.body;
+
+      const heading = document.createElement('h2');
+      heading.textContent = 'Order #' + Number(o.id) + ' (' + niceDate(o.created_at) + ')';
+
+      const table = document.createElement('table');
+      const head = document.createElement('thead');
+      const hr = document.createElement('tr');
+      ['Product ID', 'Quantity', 'Unit price', 'Subtotal'].forEach(function (t) {
+        const th = document.createElement('th');
+        th.textContent = t;
+        hr.append(th);
+      });
+      head.append(hr);
+      const body = document.createElement('tbody');
+      o.items.forEach(function (it) {
+        const tr = document.createElement('tr');
+        tr.append(
+          makeCell(String(Number(it.product_id))),
+          makeCell(String(Number(it.qty))),
+          makeCell(money(it.unit_price)),
+          makeCell(money(Number(it.unit_price) * Number(it.qty)))
+        );
+        body.append(tr);
+      });
+      table.append(head, body);
+
+      const wrap = document.createElement('div');
+      wrap.className = 'table-container';
+      wrap.append(table);
+
+      const total = document.createElement('p');
+      total.className = 'total';
+      total.textContent = 'Total: ' + money(o.total);
+
+      detailsEl.append(heading, wrap, total);
+    }
+
+    // Place an order from the cart (POST /api/orders)
+    async function checkout() {
+      hideBanner();
+      setMessage('', true);
+      const btn = document.getElementById('checkout-btn');
+      btn.disabled = true;
+      const r = await ordersRequest(ordersApi, { method: 'POST' });
+      btn.disabled = false;
+      if (!r) return;
+
+      if (r.status === 201 && r.body) {
+        setMessage('Order #' + Number(r.body.id) + ' placed. Thank you!', true);
+        await loadOrders();
+        showOrder(r.body.id);
+      } else if (r.status === 401) {
+        goToLogin();
+      } else if (r.status === 400) {
+        setMessage('Your cart is empty. Add something from the catalog first.', false);
+      } else if (r.status === 409) {
+        const pid = r.body && r.body.product_id ? ' (product ' + Number(r.body.product_id) + ')' : '';
+        setMessage('Not enough stock' + pid + '. Lower the quantity in your cart and try again.', false);
+      } else {
+        setMessage('Checkout failed. Please try again.', false);
+      }
+    }
+
+    document.getElementById('checkout-btn').addEventListener('click', checkout);
+    loadOrders();
+  </script>
+</body>
+</html>
