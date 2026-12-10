@@ -2,7 +2,11 @@
 declare(strict_types=1);
 
 /**
- * PROVIDED STUB — m5_admin reference implementation (contract-compliant).
+
+/**
+ * m5_admin — optional module (unowned by our team).
+ * This is the provided contract-compliant reference implementation,
+ * used unchanged so the integration suite has an admin handler.
  * Requires an authenticated ADMIN user (M1 with is_admin=1).
  */
 

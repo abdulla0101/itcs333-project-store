@@ -26,6 +26,21 @@ function cartItem(array $row): array
     ];
 }
 
+// Accept only whole numbers (5, "5", 5.0). Anything else returns 0.
+function m3_whole($value): int
+{
+    if (is_int($value)) {
+        return $value;
+    }
+    if (is_float($value) && $value == floor($value) && abs($value) < 1e9) {
+        return (int) $value;
+    }
+    if (is_string($value) && preg_match('/^[0-9]{1,9}$/', $value)) {
+        return (int) $value;
+    }
+    return 0;
+}
+
 // GET: Display cart items
 if ($method === 'GET' && $rest === '') {
 
@@ -59,15 +74,10 @@ if ($method === 'POST' && $rest === '') {
 
     $body = json_body();
 
-    $productId = param_id(
-        isset($body['product_id'])
-            ? (string) $body['product_id']
-            : null
-    );
+    $productId = m3_whole($body['product_id'] ?? null);
+    $qty = m3_whole($body['qty'] ?? null);
 
-    $qty = (int) ($body['qty'] ?? 0);
-
-    if (!$productId) {
+    if ($productId < 1) {
         send_error(422, 'VALIDATION', [
             'fields' => ['product_id' => 'required']
         ]);
@@ -128,7 +138,7 @@ if ($method === 'PATCH' &&
 
     $id = (int) $matches[1];
     $body = json_body();
-    $qty = (int) ($body['qty'] ?? 0);
+    $qty = m3_whole($body['qty'] ?? null);
 
     if ($qty < 1) {
         send_error(422, 'VALIDATION', [

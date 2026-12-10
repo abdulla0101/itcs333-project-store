@@ -30,6 +30,15 @@ function reply($status, $data)
     exit;
 }
 
+// Only accept real strings; anything else (array, number, null) becomes ''
+function m1_string($value, bool $trim = false): string
+{
+    if (!is_string($value)) {
+        return '';
+    }
+    return $trim ? trim($value) : $value;
+}
+
 switch ($rest) {
 
     // ---------------- POST /api/auth/register ----------------
@@ -38,16 +47,16 @@ switch ($rest) {
             send_error(405, 'METHOD_NOT_ALLOWED');
         }
 
-        $username = trim($input['username'] ?? '');
-        $password = $input['password'] ?? '';
+        $username = m1_string($input['username'] ?? null, true);
+        $password = m1_string($input['password'] ?? null);
         $is_admin = (isset($input['is_admin']) && $input['is_admin'] == 1) ? 1 : 0;
 
         // Server-side validation -> 422 with per-field messages
         $fields = [];
-        if (empty($username)) {
+        if ($username === '') {
             $fields['username'] = 'required';
         }
-        if (empty($password)) {
+        if ($password === '') {
             $fields['password'] = 'required';
         }
         if (!empty($fields)) {
@@ -83,10 +92,10 @@ switch ($rest) {
             send_error(405, 'METHOD_NOT_ALLOWED');
         }
 
-        $username = trim($input['username'] ?? '');
-        $password = $input['password'] ?? '';
+        $username = m1_string($input['username'] ?? null, true);
+        $password = m1_string($input['password'] ?? null);
 
-        if (empty($username) || empty($password)) {
+        if ($username === '' || $password === '') {
             send_error(401, 'INVALID_CREDENTIALS');
         }
 

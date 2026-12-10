@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Contract: contracts/orders.md
  */
 
-$rest = $GLOBALS['__route']['rest'] ?? '';
+$rest = rtrim($GLOBALS['__route']['rest'] ?? '', '/');
 $method = http_method();
 $pdo = db();
 
