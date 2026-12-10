@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/**
+
 
 /**
  * m5_admin — optional module (unowned by our team).

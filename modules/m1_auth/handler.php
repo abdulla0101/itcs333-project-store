@@ -15,13 +15,13 @@ if (!isset($_SESSION)) {
 
 $pdo = db();
 
-// Read the JSON body (Chapter 4.3: php://input + json_decode)
+// Read the JSON body 
 $input = json_decode(file_get_contents('php://input'), true);
 if (!is_array($input)) {
     $input = [];
 }
 
-// Small helper: send a JSON success response (Chapter 4.1: header + json_encode)
+// Small helper: send a JSON success response 
 function reply($status, $data)
 {
     http_response_code($status);
